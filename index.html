@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>大地興TATI｜成本紀錄系統</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;600&display=swap');
+
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --surface2: #22263a;
+    --border: #2e3350;
+    --accent: #5b8def;
+    --accent2: #3ecf8e;
+    --warn: #f97316;
+    --danger: #ef4444;
+    --text: #e2e8f0;
+    --muted: #64748b;
+    --tag-bg: #1e2d4a;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Noto Sans TC', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 24px 16px 60px;
+  }
+
+  header {
+    max-width: 980px;
+    margin: 0 auto 6px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .logo {
+    width: 48px; height: 48px;
+    background: linear-gradient(135deg, #5b8def, #3ecf8e);
+    border-radius: 13px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 24px; flex-shrink: 0;
+  }
+
+  .header-text h1 { font-size: 21px; font-weight: 700; letter-spacing: 0.02em; }
+  .header-text .subtitle { font-size: 13px; color: var(--accent2); font-weight: 600; letter-spacing: 0.05em; margin-top: 2px; }
+  .header-text .sub2 { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+  .conn-status {
+    margin-left: auto;
+    font-size: 12px;
+    padding: 5px 12px;
+    border-radius: 20px;
+    font-weight: 600;
+    flex-shrink: 0;
+  }
+  .conn-status.ok  { background: #1e3a2e; color: var(--accent2); }
+  .conn-status.err { background: #3a1e1e; color: var(--danger); }
+  .conn-status.loading { background: var(--surface2); color: var(--muted); }
+
+  .stats {
+    max-width: 980px;
+    margin: 18px auto 20px;
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+  }
+
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 18px;
+  }
+  .stat-card .label { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+  .stat-card .value { font-family: 'JetBrains Mono', monospace; font-size: 22px; font-weight: 600; color: var(--accent2); }
+
+  .main {
+    max-width: 980px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: 440px 1fr;
+    gap: 16px;
+    align-items: start;
+  }
+
+  @media (max-width: 760px) {
+    .main { grid-template-columns: 1fr; }
+    .stats { grid-template-columns: 1fr 1fr; }
+  }
+
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 20px;
+  }
+
+  .panel h2 {
+    font-size: 12px; font-weight: 700; color: var(--muted);
+    letter-spacing: 0.1em; text-transform: uppercase;
+    margin-bottom: 14px; padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .sec-label {
+    font-size: 11px; font-weight: 700; color: var(--accent);
+    letter-spacing: 0.09em; text-transform: uppercase;
+    margin: 14px 0 9px;
+  }
+
+  .field { margin-bottom: 10px; }
+  .mini-label { font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px; }
+  .req { color: var(--danger); }
+
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+
+  input, textarea, select {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: 'Noto Sans TC', sans-serif;
+    font-size: 13px;
+    padding: 8px 11px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  input:focus, textarea:focus, select:focus { border-color: var(--accent); }
+  textarea { resize: vertical; min-height: 56px; }
+  select option { background: #1a1d27; }
+
+  .src-row { display: flex; gap: 8px; }
+  .src-row select { flex: 1; }
+  .src-custom { flex: 1; display: none; }
+  .src-custom.show { display: block; }
+
+  .cost-row {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    margin-bottom: 8px;
+  }
+  .cost-row .rg { display: grid; gap: 7px; margin-bottom: 7px; }
+  .cost-row .rg.g2 { grid-template-columns: 1fr 1fr; }
+  .cost-row .rg.g3 { grid-template-columns: 1fr 1fr 80px; }
+  .cost-row-foot { display: flex; justify-content: flex-end; }
+
+  .btn-icon {
+    background: transparent; border: 1px solid var(--border);
+    border-radius: 7px; color: var(--muted); cursor: pointer;
+    padding: 5px 10px; font-size: 12px; transition: all 0.15s;
+  }
+  .btn-icon:hover { border-color: var(--danger); color: var(--danger); }
+
+  .btn-add-row {
+    background: transparent; border: 1px dashed var(--border);
+    border-radius: 8px; color: var(--muted); cursor: pointer;
+    font-size: 13px; padding: 8px; width: 100%;
+    transition: all 0.2s; margin-bottom: 14px;
+  }
+  .btn-add-row:hover { border-color: var(--accent); color: var(--accent); }
+
+  .btn-primary {
+    width: 100%;
+    background: linear-gradient(135deg, var(--accent), #3b6fd4);
+    border: none; border-radius: 10px; color: #fff;
+    cursor: pointer; font-family: 'Noto Sans TC', sans-serif;
+    font-size: 14px; font-weight: 700; padding: 12px;
+    transition: opacity 0.2s; letter-spacing: 0.03em;
+  }
+  .btn-primary:hover { opacity: 0.88; }
+  .btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  .divider { height: 1px; background: var(--border); margin: 12px 0; }
+
+  .search-grid {
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 8px; margin-bottom: 12px;
+  }
+  .search-grid .full { grid-column: 1 / -1; }
+
+  .records { display: flex; flex-direction: column; gap: 10px; }
+
+  .record-card {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 12px; padding: 13px 15px;
+    animation: fadeIn 0.25s ease;
+  }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(4px)} to{opacity:1;transform:translateY(0)} }
+
+  .record-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; }
+  .record-title { font-weight: 700; font-size: 14px; }
+  .record-meta { font-size: 11px; color: var(--muted); margin-top: 3px; line-height: 1.7; }
+  .record-actions { display: flex; gap: 5px; flex-shrink: 0; }
+
+  .btn-small {
+    background: transparent; border: 1px solid var(--border);
+    border-radius: 6px; color: var(--muted); cursor: pointer;
+    font-size: 12px; padding: 3px 8px; transition: all 0.15s;
+  }
+  .btn-small:hover { border-color: var(--danger); color: var(--danger); }
+  .btn-small.edit:hover { border-color: var(--accent); color: var(--accent); }
+
+  .record-badges { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; }
+  .badge { border-radius: 5px; font-size: 11px; padding: 2px 8px; font-weight: 500; }
+  .badge-cat { background: #1e3a2e; color: var(--accent2); }
+  .badge-src { background: #2a1e3a; color: #a78bfa; }
+  .badge-way { background: #1e2a3a; color: #60a5fa; }
+  .badge-tag { background: var(--tag-bg); color: var(--accent); }
+
+  .cost-items { display: flex; flex-direction: column; gap: 5px; margin-bottom: 6px; }
+  .cost-item {
+    display: grid; grid-template-columns: 1fr auto;
+    gap: 8px; align-items: start; font-size: 12px;
+    padding: 7px 10px; background: var(--bg); border-radius: 7px;
+  }
+  .cost-item-info { display: flex; flex-direction: column; gap: 2px; }
+  .cost-item-name { color: var(--text); font-weight: 500; font-size: 13px; }
+  .cost-item-detail { color: var(--muted); font-size: 11px; line-height: 1.6; }
+  .cost-item-price { font-family:'JetBrains Mono',monospace; font-weight:600; color:var(--accent2); font-size:13px; white-space:nowrap; text-align:right; }
+  .cost-item-lead { font-size: 11px; color: var(--warn); white-space:nowrap; }
+
+  .record-note { font-size: 12px; color: var(--muted); line-height: 1.5; border-top: 1px solid var(--border); padding-top: 7px; margin-top: 4px; }
+  .record-total { display:flex; justify-content:flex-end; font-size:12px; color:var(--muted); gap:6px; align-items:center; margin-top:8px; padding-top:8px; border-top:1px solid var(--border); }
+  .record-total span:last-child { font-family:'JetBrains Mono',monospace; font-weight:700; color:var(--warn); font-size:14px; }
+
+  .highlight { background: rgba(91,141,239,0.28); border-radius: 3px; }
+
+  .delete-confirm {
+    background: var(--surface2); border: 1px solid var(--danger);
+    border-radius: 8px; padding: 10px 14px; font-size: 13px;
+    display: flex; justify-content: space-between; align-items: center;
+    gap: 10px; margin-top: 8px;
+  }
+  .btn-danger { background:var(--danger); border:none; border-radius:6px; color:#fff; cursor:pointer; font-size:12px; font-weight:600; padding:5px 12px; }
+  .btn-cancel { background:transparent; border:1px solid var(--border); border-radius:6px; color:var(--muted); cursor:pointer; font-size:12px; padding:5px 12px; }
+
+  .empty { text-align:center; color:var(--muted); padding:32px; font-size:14px; }
+  .loading-spinner { text-align:center; color:var(--muted); padding:24px; font-size:13px; }
+
+  .toast {
+    position: fixed; bottom: 24px; left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    background: var(--accent2); color: #0f1117;
+    font-weight: 700; font-size: 13px;
+    padding: 10px 22px; border-radius: 30px;
+    transition: transform 0.3s; z-index: 999;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+  .toast.err { background: var(--danger); color: #fff; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">📋</div>
+  <div class="header-text">
+    <h1>成本紀錄系統</h1>
+    <div class="subtitle">大地興 TATI 內部參考</div>
+    <div class="sub2">雲端共用版 · 多人即時同步</div>
+  </div>
+  <div class="conn-status loading" id="conn-status">連線中…</div>
+</header>
+
+<div class="stats">
+  <div class="stat-card">
+    <div class="label">紀錄總筆數</div>
+    <div class="value" id="stat-count">—</div>
+  </div>
+  <div class="stat-card">
+    <div class="label">零件品項（明細）</div>
+    <div class="value" id="stat-items">—</div>
+  </div>
+</div>
+
+<div class="main">
+
+  <!-- ══ 左：表單 ══ -->
+  <div class="panel">
+    <h2>✏️ 新增 / 編輯紀錄</h2>
+
+    <div class="sec-label">基本資訊</div>
+
+    <div class="grid2">
+      <div>
+        <span class="mini-label">客戶編號</span>
+        <input id="in-customer" type="text" placeholder="例：C001">
+      </div>
+      <div>
+        <span class="mini-label">設備名稱</span>
+        <input id="in-equipment" type="text" placeholder="例：MY13">
+      </div>
+    </div>
+
+    <div class="grid2">
+      <div>
+        <span class="mini-label">分類 <span class="req">*</span></span>
+        <select id="in-category">
+          <option value="">— 請選擇 —</option>
+          <optgroup label="市購件">
+            <option value="市購件-電子材料">市購件 — 電子材料</option>
+            <option value="市購件-機械零件">市購件 — 機械零件</option>
+          </optgroup>
+          <option value="廠內加工件">廠內加工件</option>
+        </select>
+      </div>
+      <div>
+        <span class="mini-label">新增日期</span>
+        <input id="in-date" type="date">
+      </div>
+    </div>
+
+    <div class="field">
+      <span class="mini-label">客戶產線</span>
+      <input id="in-line" type="text" placeholder="例：產線 A3、Line 2…">
+    </div>
+
+    <div class="field">
+      <span class="mini-label">標籤（逗號分隔）</span>
+      <input id="in-tags" type="text" placeholder="例：模具,壓蓋,機械">
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="sec-label">費用明細（可多筆）</div>
+    <div id="cost-rows"></div>
+    <button class="btn-add-row" onclick="addRow()">＋ 新增零件 / 項目</button>
+
+    <div class="divider"></div>
+
+    <div class="sec-label">成本來源</div>
+
+    <div class="field">
+      <span class="mini-label">來源單位 / 人員</span>
+      <div class="src-row">
+        <select id="in-source" onchange="handleSourceChange()">
+          <option value="">— 請選擇 —</option>
+          <option value="資材">資材</option>
+          <option value="研發">研發</option>
+          <option value="電機">電機</option>
+          <option value="廠商">廠商</option>
+          <option value="業務">業務</option>
+          <option value="網路查詢">網路查詢</option>
+          <option value="其他">其他</option>
+        </select>
+        <input id="in-source-custom" class="src-custom" type="text" placeholder="請填名稱">
+      </div>
+    </div>
+
+    <div class="field">
+      <span class="mini-label">成本來源方式</span>
+      <div class="src-row">
+        <select id="in-source-way" onchange="handleWayChange()">
+          <option value="">— 請選擇 —</option>
+          <option value="LINE">LINE</option>
+          <option value="口頭">口頭</option>
+          <option value="WeChat">WeChat</option>
+          <option value="WhatsApp">WhatsApp</option>
+          <option value="Email">Email</option>
+          <option value="電話">電話</option>
+          <option value="其他">其他</option>
+        </select>
+        <input id="in-source-way-custom" class="src-custom" type="text" placeholder="請說明">
+      </div>
+    </div>
+
+    <div class="field">
+      <span class="mini-label">備註</span>
+      <textarea id="in-note" placeholder="補充說明…"></textarea>
+    </div>
+
+    <button class="btn-primary" id="save-btn" onclick="saveRecord()">💾 儲存紀錄</button>
+  </div>
+
+  <!-- ══ 右：查詢 ══ -->
+  <div class="panel">
+    <h2>🔍 查詢紀錄</h2>
+    <div class="search-grid">
+      <input class="full" id="search-input" type="text"
+        placeholder="關鍵字搜尋（零件、規格、貨號、客戶、產線…）" oninput="filterRecords()">
+      <select id="search-category" onchange="filterRecords()">
+        <option value="">全部分類</option>
+        <option value="市購件-電子材料">市購件 — 電子材料</option>
+        <option value="市購件-機械零件">市購件 — 機械零件</option>
+        <option value="廠內加工件">廠內加工件</option>
+      </select>
+      <select id="search-currency" onchange="filterRecords()">
+        <option value="">全部幣別</option>
+        <option value="TWD">台幣</option>
+        <option value="USD">美金</option>
+        <option value="JPY">日幣</option>
+        <option value="CNY">人民幣</option>
+        <option value="EUR">歐元</option>
+      </select>
+    </div>
+    <div class="records" id="records-list">
+      <div class="loading-spinner">⏳ 載入中…</div>
+    </div>
+  </div>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ══════════════════════════════════════════════════════════
+// ⚙️  設定區 — 填入你的 Supabase 資訊
+// ══════════════════════════════════════════════════════════
+const SUPABASE_URL = 'https://vbluysezyplmjvyppggn.supabase.co';   // 例：https://xxxx.supabase.co
+const SUPABASE_KEY = 'sb_publishable_QjlBHMDCDmbL2Jzvg2Hiag_VKg5tSaY'; // 你的 anon/public key
+// ══════════════════════════════════════════════════════════
+
+const { createClient } = supabase;
+const db = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+let allRecords = [];
+let pendingDelete = null;
+let editingId = null;
+
+// ── Init ───────────────────────────────────────────────────
+async function init() {
+  clearForm();
+  await loadRecords();
+}
+
+// ── Load from Supabase ─────────────────────────────────────
+async function loadRecords() {
+  setConnStatus('loading');
+  const { data, error } = await db
+    .from('cost_records')
+    .select('*')
+    .order('created_at', { ascending: false });
+
+  if (error) {
+    setConnStatus('err');
+    showToast('❌ 連線失敗：' + error.message, true);
+    document.getElementById('records-list').innerHTML =
+      `<div class="empty">⚠️ 無法連線，請確認 Supabase 設定</div>`;
+    return;
+  }
+
+  setConnStatus('ok');
+  allRecords = data || [];
+  updateStats();
+  filterRecords();
+}
+
+function setConnStatus(state) {
+  const el = document.getElementById('conn-status');
+  el.className = 'conn-status ' + state;
+  el.textContent = state === 'ok' ? '☁️ 已連線' : state === 'err' ? '❌ 連線失敗' : '連線中…';
+}
+
+// ── Row HTML ───────────────────────────────────────────────
+function rowHTML(item={}) {
+  const e = s => (s||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;');
+  const sel = (v,o) => v===o ? 'selected' : '';
+  return `
+<div class="cost-row">
+  <div class="rg g2">
+    <div>
+      <span class="mini-label">零件名稱</span>
+      <input type="text" class="item-name" placeholder="例：上壓蓋" value="${e(item.name)}">
+    </div>
+    <div>
+      <span class="mini-label">貨品編號</span>
+      <input type="text" class="item-partno" placeholder="例：P-1023" value="${e(item.partNo)}">
+    </div>
+  </div>
+  <div class="rg g2">
+    <div>
+      <span class="mini-label">規格</span>
+      <input type="text" class="item-spec" placeholder="例：M8×20mm" value="${e(item.spec)}">
+    </div>
+    <div>
+      <span class="mini-label">數量</span>
+      <input type="number" class="item-qty" placeholder="1" min="1" value="${item.qty||''}">
+    </div>
+  </div>
+  <div class="rg g3">
+    <div>
+      <span class="mini-label">單價</span>
+      <input type="number" class="item-price" placeholder="0" min="0" value="${item.price||''}">
+    </div>
+    <div>
+      <span class="mini-label">幣別</span>
+      <select class="currency" style="padding:8px 6px">
+        <option value="TWD" ${sel(item.currency,'TWD')}>台幣</option>
+        <option value="USD" ${sel(item.currency,'USD')}>美金</option>
+        <option value="JPY" ${sel(item.currency,'JPY')}>日幣</option>
+        <option value="CNY" ${sel(item.currency,'CNY')}>人民幣</option>
+        <option value="EUR" ${sel(item.currency,'EUR')}>歐元</option>
+      </select>
+    </div>
+    <div>
+      <span class="mini-label">交期（天）</span>
+      <input type="number" class="item-lead" placeholder="14" min="0" value="${item.leadDays||''}">
+    </div>
+  </div>
+  <div class="cost-row-foot">
+    <button class="btn-icon" onclick="removeRow(this)">✕ 移除</button>
+  </div>
+</div>`;
+}
+
+function addRow(item={}) {
+  document.getElementById('cost-rows').insertAdjacentHTML('beforeend', rowHTML(item));
+}
+
+function removeRow(btn) {
+  const rows = document.querySelectorAll('.cost-row');
+  if (rows.length <= 1) {
+    btn.closest('.cost-row').querySelectorAll('input').forEach(i => i.value = '');
+    return;
+  }
+  btn.closest('.cost-row').remove();
+}
+
+function handleSourceChange() {
+  const v = document.getElementById('in-source').value;
+  const el = document.getElementById('in-source-custom');
+  el.classList.toggle('show', ['資材','研發','電機','廠商','業務','其他'].includes(v));
+  el.placeholder = {資材:'部門/人員',研發:'部門/人員',電機:'部門/人員',廠商:'廠商名稱',業務:'業務姓名',其他:'請說明'}[v] || '';
+}
+
+function handleWayChange() {
+  const v = document.getElementById('in-source-way').value;
+  document.getElementById('in-source-way-custom').classList.toggle('show', v === '其他');
+}
+
+// ── Read form ──────────────────────────────────────────────
+function getFormData() {
+  const srcVal    = document.getElementById('in-source').value;
+  const srcCustom = document.getElementById('in-source-custom').value.trim();
+  const wayVal    = document.getElementById('in-source-way').value;
+  const wayCustom = document.getElementById('in-source-way-custom').value.trim();
+
+  let source = srcVal;
+  if (srcCustom && ['資材','研發','電機','廠商','業務','其他'].includes(srcVal))
+    source = `${srcVal}：${srcCustom}`;
+
+  let sourceWay = wayVal;
+  if (wayVal === '其他' && wayCustom) sourceWay = `其他：${wayCustom}`;
+
+  const items = [];
+  document.querySelectorAll('.cost-row').forEach(row => {
+    const name     = row.querySelector('.item-name').value.trim();
+    const partNo   = row.querySelector('.item-partno').value.trim();
+    const spec     = row.querySelector('.item-spec').value.trim();
+    const qty      = parseInt(row.querySelector('.item-qty').value) || 1;
+    const price    = parseFloat(row.querySelector('.item-price').value);
+    const currency = row.querySelector('.currency').value;
+    const leadDays = parseInt(row.querySelector('.item-lead').value) || 0;
+    if (name || partNo || spec)
+      items.push({ name, partNo, spec, qty, price: isNaN(price)?0:price, currency, leadDays });
+  });
+
+  const tagsRaw = document.getElementById('in-tags').value.trim();
+  return {
+    customer   : document.getElementById('in-customer').value.trim(),
+    equipment  : document.getElementById('in-equipment').value.trim(),
+    line       : document.getElementById('in-line').value.trim(),
+    category   : document.getElementById('in-category').value,
+    date       : document.getElementById('in-date').value,
+    source, source_way: sourceWay, items,
+    tags: tagsRaw ? tagsRaw.split(/[,，]/).map(t=>t.trim()).filter(Boolean) : [],
+    note: document.getElementById('in-note').value.trim(),
+  };
+}
+
+// ── Save ───────────────────────────────────────────────────
+async function saveRecord() {
+  const d = getFormData();
+  if (!d.customer && !d.equipment) { alert('請填入客戶編號或設備名稱'); return; }
+  if (!d.category) { alert('請選擇分類'); return; }
+  if (d.items.length === 0) { alert('請至少新增一筆零件明細'); return; }
+
+  const btn = document.getElementById('save-btn');
+  btn.disabled = true;
+  btn.textContent = '儲存中…';
+
+  let error;
+  if (editingId) {
+    ({ error } = await db.from('cost_records').update(d).eq('id', editingId));
+  } else {
+    ({ error } = await db.from('cost_records').insert(d));
+  }
+
+  btn.disabled = false;
+  btn.textContent = editingId ? '✏️ 更新紀錄' : '💾 儲存紀錄';
+
+  if (error) { showToast('❌ 儲存失敗：' + error.message, true); return; }
+
+  editingId = null;
+  btn.textContent = '💾 儲存紀錄';
+  btn.onclick = saveRecord;
+
+  showToast('✅ 已儲存！');
+  clearForm();
+  await loadRecords();
+}
+
+// ── Clear ──────────────────────────────────────────────────
+function clearForm() {
+  ['in-customer','in-equipment','in-line','in-tags','in-note',
+   'in-source-custom','in-source-way-custom'].forEach(id => {
+    document.getElementById(id).value = '';
+  });
+  document.getElementById('in-category').value = '';
+  document.getElementById('in-source').value = '';
+  document.getElementById('in-source-way').value = '';
+  document.getElementById('in-source-custom').classList.remove('show');
+  document.getElementById('in-source-way-custom').classList.remove('show');
+
+  const today = new Date();
+  document.getElementById('in-date').value =
+    `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`;
+
+  document.getElementById('cost-rows').innerHTML = '';
+  addRow();
+}
+
+// ── Edit ───────────────────────────────────────────────────
+function editRecord(id) {
+  const r = allRecords.find(r => r.id === id);
+  if (!r) return;
+  editingId = id;
+
+  document.getElementById('in-customer').value  = r.customer  || '';
+  document.getElementById('in-equipment').value = r.equipment || '';
+  document.getElementById('in-line').value      = r.line      || '';
+  document.getElementById('in-category').value  = r.category  || '';
+  document.getElementById('in-date').value      = r.date      || '';
+  document.getElementById('in-tags').value      = (r.tags||[]).join('，');
+  document.getElementById('in-note').value      = r.note      || '';
+
+  let srcBase = r.source || '', srcCustom = '';
+  const srcM = srcBase.match(/^(.+?)：(.+)$/);
+  if (srcM) { srcBase = srcM[1]; srcCustom = srcM[2]; }
+  document.getElementById('in-source').value = srcBase;
+  document.getElementById('in-source-custom').value = srcCustom;
+  handleSourceChange();
+
+  let wayBase = r.source_way || '', wayCustom = '';
+  if (wayBase.startsWith('其他：')) { wayCustom = wayBase.replace('其他：',''); wayBase = '其他'; }
+  document.getElementById('in-source-way').value = wayBase;
+  document.getElementById('in-source-way-custom').value = wayCustom;
+  handleWayChange();
+
+  document.getElementById('cost-rows').innerHTML = '';
+  (r.items || []).forEach(item => addRow(item));
+
+  const btn = document.getElementById('save-btn');
+  btn.textContent = '✏️ 更新紀錄';
+  btn.onclick = saveRecord;
+  btn.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+// ── Delete ─────────────────────────────────────────────────
+function confirmDelete(id) { pendingDelete = id; renderRecords(allRecords); }
+function cancelDelete()    { pendingDelete = null; renderRecords(allRecords); }
+
+async function deleteRecord(id) {
+  const { error } = await db.from('cost_records').delete().eq('id', id);
+  if (error) { showToast('❌ 刪除失敗', true); return; }
+  pendingDelete = null;
+  showToast('🗑 已刪除');
+  await loadRecords();
+}
+
+// ── Filter (client-side, fast) ─────────────────────────────
+function filterRecords() {
+  const kw   = document.getElementById('search-input').value.trim().toLowerCase();
+  const fCat = document.getElementById('search-category').value;
+  const fCur = document.getElementById('search-currency').value;
+
+  const filtered = allRecords.filter(r => {
+    const fields = [r.customer, r.equipment, r.line, r.category,
+      r.source, r.source_way, r.note, ...(r.tags||[]),
+      ...(r.items||[]).flatMap(i=>[i.name,i.spec,i.partNo])];
+    const matchKw  = !kw  || fields.some(v=>String(v||'').toLowerCase().includes(kw));
+    const matchCat = !fCat || r.category === fCat;
+    const matchCur = !fCur || (r.items||[]).some(i=>i.currency===fCur);
+    return matchKw && matchCat && matchCur;
+  });
+
+  renderRecords(filtered, kw);
+}
+
+// ── Render ─────────────────────────────────────────────────
+function renderRecords(list, kw='') {
+  const el = document.getElementById('records-list');
+  if (!list || !list.length) {
+    el.innerHTML = `<div class="empty">${kw?'找不到相關紀錄 🔍':'尚無紀錄，請新增第一筆 ✏️'}</div>`;
+    return;
+  }
+
+  el.innerHTML = list.map(r => {
+    const createdAt = r.created_at ? r.created_at.slice(0,10).replace(/-/g,'/') : '';
+    const updatedAt = r.updated_at && r.updated_at !== r.created_at
+      ? r.updated_at.slice(0,10).replace(/-/g,'/') : '';
+    const dateStr = updatedAt ? `${createdAt}（更新 ${updatedAt}）` : createdAt;
+
+    const metaParts = [
+      r.customer  ? `客戶：${r.customer}`  : '',
+      r.equipment ? `設備：${r.equipment}` : '',
+      r.line      ? `產線：${r.line}`      : '',
+      dateStr,
+    ].filter(Boolean).join('　');
+
+    const totals = {};
+    (r.items||[]).forEach(i => {
+      if (i.price) totals[i.currency] = (totals[i.currency]||0) + i.price * i.qty;
+    });
+    const totalStr = Object.entries(totals).map(([c,v])=>fmt(v,c)).join(' + ') || '—';
+
+    return `
+<div class="record-card">
+  <div class="record-top">
+    <div>
+      <div class="record-title">${hl(r.equipment||r.customer||'（無名稱）',kw)}</div>
+      <div class="record-meta">${hl(metaParts,kw)}</div>
+    </div>
+    <div class="record-actions">
+      <button class="btn-small edit" onclick="editRecord('${r.id}')">編輯</button>
+      <button class="btn-small" onclick="confirmDelete('${r.id}')">刪除</button>
+    </div>
+  </div>
+  <div class="record-badges">
+    ${r.category   ? `<span class="badge badge-cat">${hl(r.category,kw)}</span>` : ''}
+    ${r.source     ? `<span class="badge badge-src">來源：${hl(r.source,kw)}</span>` : ''}
+    ${r.source_way ? `<span class="badge badge-way">📡 ${hl(r.source_way,kw)}</span>` : ''}
+    ${(r.tags||[]).map(t=>`<span class="badge badge-tag">${hl(t,kw)}</span>`).join('')}
+  </div>
+  <div class="cost-items">
+    ${(r.items||[]).map(i=>{
+      const details=[
+        i.spec   ?`規格：${hl(i.spec,kw)}`  :'',
+        i.partNo ?`貨號：${hl(i.partNo,kw)}`:'',
+        i.qty>1  ?`×${i.qty}`:'',
+      ].filter(Boolean).join('　');
+      const leadTxt = i.leadDays ? `交期：${i.leadDays} 天` : '';
+      return `
+<div class="cost-item">
+  <div class="cost-item-info">
+    <span class="cost-item-name">${hl(i.name,kw)||'—'}</span>
+    ${details?`<span class="cost-item-detail">${details}</span>`:''}
+    ${leadTxt?`<span class="cost-item-lead">⏱ ${leadTxt}</span>`:''}
+  </div>
+  <span class="cost-item-price">${i.price?fmt(i.price*i.qty,i.currency):'—'}</span>
+</div>`;
+    }).join('')}
+  </div>
+  ${r.note?`<div class="record-note">📝 ${hl(r.note,kw)}</div>`:''}
+  <div class="record-total"><span>合計</span><span>${totalStr}</span></div>
+  ${pendingDelete===r.id?`
+  <div class="delete-confirm">
+    <span>確定刪除這筆紀錄？</span>
+    <div style="display:flex;gap:6px">
+      <button class="btn-cancel" onclick="cancelDelete()">取消</button>
+      <button class="btn-danger" onclick="deleteRecord('${r.id}')">確定刪除</button>
+    </div>
+  </div>`:''}
+</div>`;
+  }).join('');
+}
+
+function updateStats() {
+  document.getElementById('stat-count').textContent = allRecords.length;
+  document.getElementById('stat-items').textContent =
+    allRecords.reduce((s,r)=>s+(r.items||[]).length, 0);
+}
+
+function hl(text, kw) {
+  if (!kw||!text) return text||'';
+  const esc = kw.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+  return String(text).replace(new RegExp(esc,'gi'),m=>`<span class="highlight">${m}</span>`);
+}
+function sym(c) { return {TWD:'NT$',USD:'US$',JPY:'¥',CNY:'CN¥',EUR:'€'}[c]||c; }
+function fmt(price, currency) { return `${sym(currency)}${Number(price).toLocaleString()}`; }
+
+function showToast(msg, isErr=false) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast' + (isErr?' err':'');
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 2500);
+}
+
+init();
+</script>
+</body>
+</html>
